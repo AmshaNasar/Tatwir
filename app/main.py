@@ -138,13 +138,21 @@ DOCS_CSP = (
     "base-uri 'none'; frame-ancestors 'none'"
 )
 DOCS_PATHS = {"/docs", "/docs/oauth2-redirect", "/redoc"}
+# The map page loads Leaflet (pinned with integrity hashes) and OpenStreetMap tiles. Nothing else gets this.
+MAP_CSP = (
+    "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; script-src 'self' https://unpkg.com; "
+    "style-src 'self' https://unpkg.com; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; "
+    "form-action 'self'; frame-ancestors 'none'"
+)
 
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
     h = response.headers
-    h.setdefault("Content-Security-Policy", DOCS_CSP if request.url.path in DOCS_PATHS else CSP)
+    path = request.url.path
+    h.setdefault("Content-Security-Policy",
+                 DOCS_CSP if path in DOCS_PATHS else MAP_CSP if path == "/map" else CSP)
     h.setdefault("X-Content-Type-Options", "nosniff")
     h.setdefault("X-Frame-Options", "DENY")
     # Consent links carry a token in the URL: never leak it via Referer.
@@ -202,6 +210,7 @@ app.add_api_route("/producers", _page("producers.html"), include_in_schema=False
 app.add_api_route("/stories", _page("stories.html"), include_in_schema=False)
 app.add_api_route("/youth", _page("youth.html"), include_in_schema=False)
 app.add_api_route("/calendar", _page("calendar.html"), include_in_schema=False)
+app.add_api_route("/map", _page("map.html"), include_in_schema=False)
 app.add_api_route("/consent/{token}", _page("consent.html"), include_in_schema=False)
 app.add_api_route("/verify/{code}", _page("verify.html"), include_in_schema=False)
 

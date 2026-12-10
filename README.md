@@ -198,6 +198,7 @@ This is the full loop: **organiser approves → business posts a gig → student
 - **Public pages** to rebuild:
   - `/producers` (Meet the producers: directory, search by what they sell, the visitor's saved producers),
   - `/stories` (Stories of Al Dhafra: public heritage notes from story sessions; `GET /api/v1/public/stories`),
+  - `/map` (the Al Dhafra map: producers and upcoming events as pins, filters by type, interest and dates, the visitor's businesses highlighted; `GET /api/v1/public/map`. This page alone loads Leaflet from unpkg with integrity hashes and OpenStreetMap tiles, and its security policy allows only those two hosts),
   - `/calendar` (What's on: year-round events at the visitor's own price, booking, their tickets; `GET /api/v1/public/calendar`),
   - `/youth` (Youth of Al Dhafra: Youth Ambassadors by first name and open internships; `GET /api/v1/public/youth`),
   - `/b/{business_id}` (storefront and order form),

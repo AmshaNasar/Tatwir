@@ -27,6 +27,7 @@ from app.services import certificates as cert_svc
 from app.services import consent as consent_svc
 from app.services import ambassadors as ambassadors_svc
 from app.services import bookings as bookings_svc
+from app.services import places as places_svc
 from app.services import qr
 from app.services import stories as stories_svc
 from app.services import visitors
@@ -192,6 +193,14 @@ def calendar(request: Request, from_: date | None = Query(default=None, alias="f
     return bookings_svc.calendar(db, _holder(request, db), from_=from_, to=to, type_=type, area=area,
                                  interest=interest, family=family, page=pg.page, page_size=pg.page_size,
                                  business_id=business_id)
+
+
+@router.get("/map")
+def map_places(request: Request, from_: date | None = Query(default=None, alias="from"), to: date | None = None,
+               db: Session = Depends(get_db)):
+    """Everything for the Al Dhafra map: producers with a location (opening hours, `yours` if the visitor stamped
+    with or saved them, their next event) and upcoming events at this visitor's price."""
+    return places_svc.map_data(db, _holder(request, db), from_, to)
 
 
 @router.get("/calendar/{event_id}")

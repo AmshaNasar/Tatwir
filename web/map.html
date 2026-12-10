@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rawi · Map of Al Dhafra</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+  <link rel="stylesheet" href="/style.css?v=35">
+</head>
+<body class="mp">
+  <header class="mp-bar">
+    <a class="mp-brand" href="/">Rawi<span>Liwa · Al Dhafra</span></a>
+    <nav aria-label="Main">
+      <a href="/calendar">What's on</a>
+      <a href="/map" class="active">Map</a>
+      <a href="/producers">Producers</a>
+      <a href="/stories">Stories</a>
+      <a href="/youth">Youth</a>
+      <a href="/#login">Log in</a>
+    </nav>
+  </header>
+
+  <main class="mx-layout">
+    <aside class="mx-side" aria-label="Places">
+      <h1>Al Dhafra map</h1>
+      <p class="mp-sub">Events, farms, workshops and kitchens across the region, all year. Prices shown are yours,
+        with your passport discount.</p>
+      <p id="level" class="mx-level"></p>
+      <div id="show" class="mp-chips" role="group" aria-label="Show"></div>
+      <div id="interests" class="mp-chips" role="group" aria-label="Interests"></div>
+      <div id="when" class="mp-chips" role="group" aria-label="When"></div>
+      <form id="trip" class="mx-trip">
+        <label class="mp-field"><span>Trip from</span><input type="date" name="from"></label>
+        <label class="mp-field"><span>to</span><input type="date" name="to"></label>
+      </form>
+      <div class="mx-legend" aria-hidden="true">
+        <span><i class="mx-dot ev"></i>Event</span><span><i class="mx-dot pr"></i>Producer</span>
+        <span><i class="mx-dot pr yours"></i>Your businesses</span>
+      </div>
+      <p id="count" class="mp-count" aria-live="polite"></p>
+      <ol id="list" class="mx-list"></ol>
+    </aside>
+    <div id="map" class="mx-map" role="region" aria-label="Map of Al Dhafra"></div>
+  </main>
+
+  <div id="flash" class="flash"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+  <script src="/api.js?v=35"></script>
+  <script src="/producers.js?v=35"></script>
+  <script src="/map.js?v=35"></script>
+</body>
+</html>
