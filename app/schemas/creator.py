@@ -120,6 +120,8 @@ class SessionUpdateIn(In):
     notes_en: str | None = Field(default=None, max_length=5000)
     notes_ar: str | None = Field(default=None, max_length=5000)
     heritage_topics: list[Topic] = Field(default_factory=list, max_length=len(HERITAGE_TOPICS))
+    # Show these notes in Stories of Al Dhafra (first name only, contact details removed).
+    share_publicly: bool = False
 
     dedupe_lists = field_validator("heritage_topics")(_dedupe)
 
@@ -176,8 +178,10 @@ class VerifyEvent(Out):
 
 class VerifyOut(Out):
     valid: bool
+    kind: str = "volunteering"  # or "internship"
     verification_code: str
     full_name: str
     total_hours: Decimal
     issued_at: datetime
     events: list[VerifyEvent]
+    internship: dict | None = None

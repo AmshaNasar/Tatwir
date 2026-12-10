@@ -133,6 +133,10 @@ def check_in(db: Session, actor: User, business: BusinessProfile, event_id: uuid
             .on_conflict_do_nothing(index_elements=["passport_holder_id", "event_id"],
                                     index_where=Stamp.source == "event")
         )
+        # Stamp means follow (concept §05).
+        from app.services.visitors import _follow
+
+        _follow(db, db.get(PassportHolder, b.passport_holder_id), e.host_business_id, "stamp")
     audit(db, actor.id, "booking.checked_in", "booking", b.id, {"event_id": e.id})
     db.commit()
     return {"booking_id": b.id, "status": b.status, "checked_in_at": b.checked_in_at, "already_checked_in": False,

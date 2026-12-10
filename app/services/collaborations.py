@@ -122,6 +122,10 @@ def business_session_action(db: Session, actor: User, business: BusinessProfile,
     elif action == "cancel":
         check_transition(SESSION_TRANSITIONS, s.status, "cancelled")
         s.status = "cancelled"
+    elif action in ("hide_story", "show_story"):
+        s.hidden_by_business_at = now_utc() if action == "hide_story" else None
+        db.commit()
+        return s
     else:
         raise ApiError(422, "VALIDATION_ERROR")
     student_user = db.scalar(select(StudentProfile.user_id).where(StudentProfile.id == c.student_id))
@@ -134,7 +138,7 @@ def business_session_action(db: Session, actor: User, business: BusinessProfile,
 
 def student_session_update(db: Session, actor: User, student: StudentProfile, session_id: uuid.UUID,
                            notes_en: str | None, notes_ar: str | None, topics: list[str] | None,
-                           cancel: bool = False) -> StorySession:
+                           cancel: bool = False, share_publicly: bool = False) -> StorySession:
     s, c = _session_for(db, session_id, student=student)
     if cancel:
         check_transition(SESSION_TRANSITIONS, s.status, "cancelled")
@@ -147,6 +151,7 @@ def student_session_update(db: Session, actor: User, student: StudentProfile, se
         raise ApiError(422, "VALIDATION_ERROR")
     s.notes_en, s.notes_ar = notes_en, notes_ar
     s.heritage_topics = list(dict.fromkeys(topics or []))
+    s.shared_publicly = share_publicly
     s.student_submitted_at = now_utc()
     _maybe_complete(db, s, c)
     db.commit()

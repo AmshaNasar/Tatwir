@@ -123,7 +123,12 @@ def browse_students(skills: str | None = Query(default=None, max_length=200),
     """Active students only. No phone, email, date of birth, enrolment document or guardian details."""
     stmt = biz_svc.browse_students_stmt(_csv_list(skills, SKILLS), _csv_list(platforms, PLATFORMS), area,
                                         education_level, min_rating)
-    return paginate(db, stmt, pg.page, pg.page_size, transform=student_for_business)
+    from app.services.internships import endorsements_for
+
+    page = paginate(db, stmt, pg.page, pg.page_size, transform=student_for_business)
+    endorsed = endorsements_for(db, [s.id for s in page["items"]])
+    page["items"] = [s.model_copy(update={"endorsements": endorsed.get(s.id, [])}) for s in page["items"]]
+    return page
 
 
 @router.get("/students/{student_id}")
@@ -133,7 +138,10 @@ def get_student(student_id: uuid.UUID, ctx=Depends(business_active), db: Session
     s = biz_svc.active_student_or_404(db, student_id)
     portfolio = db.scalars(select(PortfolioItem).where(PortfolioItem.student_id == s.id)
                            .order_by(PortfolioItem.created_at.desc())).all()
-    return {**student_for_business(s).model_dump(mode="json"),
+    from app.services.internships import endorsements_for
+
+    return {**student_for_business(s).model_copy(update={"endorsements": endorsements_for(db, [s.id]).get(s.id, [])})
+            .model_dump(mode="json"),
             "portfolio": [{"id": str(p.id), "title": p.title, "url": p.url, "platform": p.platform,
                            "thumbnail_url": p.thumbnail_url} for p in portfolio]}
 
@@ -179,7 +187,8 @@ def list_collaborations(ctx=Depends(business_active), db: Session = Depends(get_
 @router.patch("/story-sessions/{session_id}", response_model=SessionOut)
 def session_action(session_id: uuid.UUID, data: SessionActionIn, ctx=Depends(business_active),
                    db: Session = Depends(get_db)):
-    """Confirm the session took place (it completes once the student has also submitted notes), or cancel."""
+    """Confirm the session took place (it completes once the student has also submitted notes), or cancel.
+    hide_story / show_story take a story off the public pages or put it back."""
     return collab_svc.business_session_action(db, ctx[0], ctx[1], session_id, data.action)
 
 

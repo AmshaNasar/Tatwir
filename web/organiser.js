@@ -5,10 +5,46 @@ const ask = (msg) => { const v = prompt(msg); if (v === null) throw new Error("C
 
 const SECTIONS = [
   ["approvals", "Approvals"], ["festivals", "Festivals"], ["tiers", "Stamp levels"], ["users", "Users"],
+  ["internships", "Internships"], ["ambassadors", "Ambassadors"],
   ["reports", "Reports"], ["payments", "Payments"], ["audit", "Audit log"], ["dashboard", "Dashboard"],
 ];
 
+const AREAS = ["liwa", "madinat_zayed", "ghayathi", "ruwais", "mirfa", "sila", "delma", "other"];
+
 const views = {
+  async internships() {
+    const [pending, all] = await Promise.all([Rawi.get(`${O}/internships?status=pending`), Rawi.get(`${O}/internships`)]);
+    const cols = ["title_en", "business_name_en", "track", "area", "starts_on", "ends_on", "hours_per_week", "seats", "stipend_aed", "supervisor_name"];
+    return el("div", {}, el("h2", {}, "Internships waiting for approval"),
+      el("p", { class: "muted" }, "Approving opens the internship to students. Choose who funds the stipend: the committee (government), the business, or other. "
+        + "Stipends are recorded in Payments when the business completes a placement."),
+      table(pending, [...cols, "funding_requested"], (i) => [
+        button("Approve", async () => {
+          const f = ask("Who funds the stipend? committee, business or other", i.funding_requested);
+          await Rawi.post(`${O}/internships/${i.id}/decision`, { decision: "approve", funding_source: f || null }); flash("Approved"); go("internships");
+        }),
+        button("Reject", async () => { await Rawi.post(`${O}/internships/${i.id}/decision`, { decision: "reject", note: ask("Reason") }); go("internships"); }, "danger")]),
+      el("h2", {}, "All internships"), table(all, [...cols, "funding_source", "seats_left", "status"]));
+  },
+
+  async ambassadors(area = "") {
+    const [current, candidates] = await Promise.all([Rawi.get(`${O}/ambassadors`), Rawi.get(`${O}/ambassadors/candidates${area ? "?area=" + area : ""}`)]);
+    return el("div", {}, el("h2", {}, "Youth Ambassadors"),
+      el("p", { class: "muted" }, "Ambassadors lead the young people of their area: they endorse students to businesses and mentor interns. "
+        + "They appear by first name on the public Youth page."),
+      table(current, ["full_name", "area", "citation_en", "appointed_at", "endorsements_given", "gigs_completed", "stories_recorded", "volunteer_hours"], (a) => [
+        button("End role", async () => { await Rawi.post(`${O}/ambassadors/${a.id}/end`); go("ambassadors"); }, "danger")]),
+      el("h2", {}, "Candidates"),
+      form([["area", "Area", "select", ["", ...AREAS]]], "Filter", async (d) => render(await views.ambassadors(d.area || ""))),
+      el("p", { class: "muted" }, "Active students ranked by what they've done. You decide."),
+      table(candidates, ["full_name", "home_area", "is_minor", "gigs_completed", "stories_recorded", "volunteer_hours", "internships_completed", "rating_avg"], (c) => [
+        button("Appoint", async () => {
+          const a = ask(`Area (${AREAS.join(", ")})`, c.home_area || "liwa");
+          await Rawi.post(`${O}/ambassadors`, { student_id: c.student_id, area: a, citation_en: ask("Why are they being appointed? (shown publicly)") || null });
+          flash("Appointed"); go("ambassadors");
+        })]));
+  },
+
   async approvals() {
     const out = el("div");
     for (const type of ["business", "student", "event"]) {
@@ -111,7 +147,7 @@ const views = {
   async payments(params = "") {
     const page = await Rawi.get(`${O}/earnings?page_size=100${params}`);
     const selected = new Set();
-    const filter = form([["status", "Status", "select", ["", "owed", "paid", "void"]], ["type", "Type", "select", ["", "gig_fee", "commission"]],
+    const filter = form([["status", "Status", "select", ["", "owed", "paid", "void"]], ["type", "Type", "select", ["", "gig_fee", "commission", "stipend"]],
                          ["funding_source", "Funding", "select", ["", "committee", "business", "other"]], ["student_id", "Student id"]],
       "Filter", async (d) => render(await views.payments("&" + new URLSearchParams(d).toString())));
     const t = table(page.items, ["student_name", "type", "amount_aed", "status", "funding_source", "paid_at", "note", "created_at"], (r) => {

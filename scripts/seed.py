@@ -19,6 +19,7 @@ from app.models import (
     MessageThread, Order, PassportHolder, PortfolioItem, Product, Rating, Stall, Stamp, StampTier,
     StorySession, StudentProfile, User, VolunteerSignup,
 )
+from app.models import Ambassador, Endorsement, Internship, InternshipLog, InternshipPlacement
 from app.services import qr
 from app.services.attribution import REF_ALPHABET, make_code_string
 from app.services.common import DUBAI, dubai_today, money, now_utc
@@ -30,6 +31,73 @@ NOW = now_utc()
 TODAY = dubai_today()
 
 
+
+
+# Heritage notes for completed story sessions, by business category. Fictional, for the demo.
+STORY_NOTES: dict[str, tuple[str, str, tuple[str, ...]]] = {
+    "date_grower": (
+        "Umm Khalid's grandfather planted the first palms here from offshoots carried by camel from Al Ain. "
+        "She showed me how they still climb the trunk with a rope belt to pollinate each palm by hand in spring, "
+        "and how the falaj channels were dug so every tree gets water in turn. Khalas ripens last, in August, "
+        "and the family still dries part of the harvest on palm-frond mats the old way.",
+        "زرع جد أم خالد أول النخيل هنا من فسائل حملها على الجمال من العين. أرتني كيف ما زالوا يتسلقون الجذع "
+        "بحبل الحزام لتلقيح كل نخلة يدوياً في الربيع، وكيف حُفرت قنوات الفلج ليصل الماء إلى كل شجرة بدورها.",
+        ("dates", "water", "family_history"),
+    ),
+    "farm": (
+        "Before the wells were deepened, the farm moved with the seasons: winter near the dunes, summer near the "
+        "oasis. The family kept camels for milk and travel, and the herd today still descends from three she-camels "
+        "named after the grandmother's sisters. I learned how they read the sand to know where the grazing is good.",
+        "قبل تعميق الآبار، كانت المزرعة تنتقل مع الفصول: الشتاء قرب الكثبان والصيف قرب الواحة. احتفظت العائلة "
+        "بالإبل للحليب والسفر، والقطيع اليوم ما زال من نسل ثلاث نوق سُمّيت بأسماء أخوات الجدة.",
+        ("farming", "camels", "family_history"),
+    ),
+    "food": (
+        "Umm Saif learned to make regag bread on a hot saj from her mother, who baked for the whole neighbourhood "
+        "during Ramadan. The secret, she says, is the thinness and the sound the dough makes when it hits the metal. "
+        "Her harees still cooks overnight, the way it did when wheat came by boat and was shared between families.",
+        "تعلمت أم سيف خبز الرقاق على الصاج من والدتها التي كانت تخبز للحي كله في رمضان. السر، كما تقول، في "
+        "رقة العجين والصوت الذي يصدره حين يلمس الحديد. وما زال هريسها يُطبخ طوال الليل.",
+        ("food", "family_history"),
+    ),
+    "crafts": (
+        "Al Sadu weaving uses goat and camel hair spun on a hand spindle. The red and black stripes and the small "
+        "triangles each have names, and patterns were passed from mother to daughter without ever being written down. "
+        "A single rug can take a season. I tried the spindle myself; it is much harder than it looks.",
+        "يُصنع السدو من شعر الماعز والإبل المغزول بالمغزل اليدوي. لكل خط أحمر وأسود ولكل مثلث صغير اسمه، "
+        "وانتقلت النقوش من الأم إلى ابنتها دون أن تُكتب أبداً. قد تستغرق السجادة الواحدة موسماً كاملاً.",
+        ("crafts", "family_history"),
+    ),
+    "family_business": (
+        "The family has kept bees on the Sidr trees for four generations. Wild honey was once traded for rice and "
+        "cloth with boats from the coast. They still move the hives by night so the bees stay calm, and they never "
+        "take the last frame of honey, so the colony survives the summer.",
+        "تربي العائلة النحل على أشجار السدر منذ أربعة أجيال. كان العسل البري يُقايض بالأرز والقماش مع القوارب "
+        "القادمة من الساحل. وما زالوا ينقلون الخلايا ليلاً ليبقى النحل هادئاً.",
+        ("food", "family_history"),
+    ),
+    "tour_guide": (
+        "Our guide learned to cross the dunes from his father, who guided caravans before there were roads. "
+        "He showed me how to find north from the shape of the dune ridges and the stars, and told the story of the "
+        "falcons the family trained every winter. The tracks he follows today are the same ones his family used.",
+        "تعلم دليلنا عبور الكثبان من والده الذي كان يقود القوافل قبل وجود الطرق. أراني كيف يُعرف الشمال من "
+        "شكل قمم الكثبان والنجوم، وحكى عن الصقور التي كانت العائلة تدربها كل شتاء.",
+        ("falconry", "family_history"),
+    ),
+    "experience": (
+        "Before oil, the men of Mirfa spent the summer at sea diving for pearls while the families waited on shore. "
+        "Our host's grandfather was a nahham, the singer who kept the rhythm for the divers on the dhow. "
+        "He sang one of the old songs for me and explained how the divers used nose clips made of turtle shell.",
+        "قبل النفط، كان رجال المرفأ يقضون الصيف في البحر يغوصون بحثاً عن اللؤلؤ. كان جد مضيفنا نهّاماً يغني "
+        "ليضبط إيقاع الغواصين على السفينة، وقد غنّى لي إحدى الأغاني القديمة.",
+        ("family_history", "water"),
+    ),
+    "other": (
+        "I learned how the family started their business and what has changed in Al Dhafra over three generations.",
+        "تعلمت كيف بدأت العائلة عملها وما الذي تغيّر في الظفرة عبر ثلاثة أجيال.",
+        ("family_history",),
+    ),
+}
 
 def _gig_deliverables(title: str) -> list[dict]:
     t = title.lower()
@@ -325,12 +393,13 @@ def seed(db) -> None:
         ])
 
         if cstatus in ("approved", "submitted", "creating"):
-            topics = R.sample(["farming", "dates", "water", "crafts", "family_history", "food"], 2)
+            R.sample(["farming", "dates", "water", "crafts", "family_history", "food"], 2)  # keeps the random sequence
+            notes_en, notes_ar, topics = STORY_NOTES.get(b.category, STORY_NOTES["other"])
             sess_time = NOW - timedelta(days=R.randint(20, 70))
             db.add(StorySession(collaboration_id=c.id, scheduled_at=sess_time, location_text=f"{b.name_en} shop front",
                                 is_public_location=True, supervisor_name="Hamad (staff)", status="completed",
-                                notes_en="Learned how the family has worked this land for three generations.",
-                                notes_ar="تعلمت كيف عملت العائلة في هذه الأرض لثلاثة أجيال.", heritage_topics=topics,
+                                notes_en=notes_en, notes_ar=notes_ar, heritage_topics=list(topics),
+                                shared_publicly=True,
                                 student_submitted_at=sess_time + timedelta(days=1),
                                 business_confirmed_at=sess_time + timedelta(days=1)))
             db.add(Badge(student_id=s.id, kind="storyteller_1", awarded_at=sess_time + timedelta(days=1)))
@@ -618,7 +687,148 @@ def seed(db) -> None:
                            paid_at=NOW - timedelta(days=R.randint(1, 20)) if paid else None))
 
     db.flush()
+    seed_youth(db, S, businesses)
+    seed_calendar(db, businesses, cur_stalls)
     print_logins()
+
+
+def seed_youth(db, S, businesses) -> None:
+    """Internships and Youth Ambassadors. Runs last so the random sequence above is unchanged."""
+    today = dubai_today()
+    org = db.scalars(select(User).where(User.email == "organiser@rawi.test")).one()
+    farm, sadu, kitchen = businesses[0], businesses[1], businesses[2]
+
+    harvest = Internship(
+        business_id=farm.id, title_en="Harvest season storyteller", title_ar="راوي موسم الحصاد",
+        description_en="Film and photograph the date harvest with the family, interview the elders about how it used "
+                       "to be done, and help run the farm's Instagram through the season.",
+        description_ar="تصوير موسم حصاد التمر مع العائلة، ومحاورة كبار السن عن طرق الحصاد قديماً، والمساعدة في إدارة "
+                       "حساب المزرعة على إنستغرام طوال الموسم.",
+        track="documenting", area="liwa", starts_on=today - timedelta(days=21), ends_on=today + timedelta(days=40),
+        hours_per_week=10, seats=2, stipend_aed=Decimal("1500"), supervisor_name="Umm Khalid Al Mazrouei",
+        funding_requested="committee", funding_source="committee", status="open", reviewed_by=org.id)
+    guide = Internship(
+        business_id=farm.id, title_en="Farm visit guide", title_ar="مرشد زيارات المزرعة",
+        description_en="Welcome visitors on weekend farm tours, explain how palms are pollinated and harvested, "
+                       "and serve gahwa and dates.",
+        track="guiding", area="liwa", starts_on=today + timedelta(days=10), ends_on=today + timedelta(days=70),
+        hours_per_week=8, seats=3, stipend_aed=Decimal("1200"), min_age=16, supervisor_name="Saif Al Mazrouei",
+        funding_requested="committee", funding_source="committee", status="open", reviewed_by=org.id)
+    sadu_mkt = Internship(
+        business_id=sadu.id, title_en="Sadu workshop marketing intern", title_ar="متدرب تسويق لورشة السدو",
+        description_en="Photograph the weavers' work, write bilingual product posts and set up the online shop.",
+        track="marketing", area="madinat_zayed", starts_on=today - timedelta(days=120), ends_on=today - timedelta(days=30),
+        hours_per_week=12, seats=1, stipend_aed=Decimal("1800"), supervisor_name="Umm Hamad",
+        funding_requested="business", funding_source="business", status="closed", reviewed_by=org.id)
+    hosting = Internship(
+        business_id=kitchen.id, title_en="Kitchen hosting trainee", title_ar="متدرب ضيافة في المطبخ",
+        description_en="Help host family dinners for visitors and learn the recipes behind them.",
+        track="hosting", area="ghayathi", starts_on=today + timedelta(days=14), ends_on=today + timedelta(days=60),
+        hours_per_week=6, seats=2, stipend_aed=Decimal("900"), supervisor_name="Umm Saif",
+        funding_requested="committee", status="pending")
+    db.add_all([harvest, guide, sadu_mkt, hosting])
+    db.flush()
+
+    # Sara (16, Liwa) is interning now: some hours verified, the latest waiting for the farm.
+    sara = InternshipPlacement(internship_id=harvest.id, student_id=S["minor@rawi.test"].id, status="active",
+                               message="My grandmother grew dates. I'd love to record how we harvest.",
+                               accepted_at=NOW - timedelta(days=20))
+    db.add(sara)
+    db.flush()
+    for days_ago, hrs, summary, status in [
+        (18, 3, "Photographed the first khalas harvest and labelled the shots", "verified"),
+        (15, 4, "Interviewed Umm Khalid about harvesting by hand in the 1980s", "verified"),
+        (11, 3, "Edited a 60-second reel of the pollination", "verified"),
+        (2, 2.5, "Wrote Arabic captions for this week's posts", "submitted"),
+    ]:
+        db.add(InternshipLog(placement_id=sara.id, work_date=today - timedelta(days=days_ago), hours=Decimal(str(hrs)),
+                             summary=summary, status=status,
+                             reviewed_by=farm.user_id if status == "verified" else None,
+                             reviewed_at=NOW - timedelta(days=days_ago - 1) if status == "verified" else None))
+    # Hessa has applied and is waiting to hear back.
+    db.add(InternshipPlacement(internship_id=harvest.id, student_id=S["stu10@rawi.test"].id, status="applied",
+                               message="I can do Arabic voiceovers for the reels."))
+
+    # Shamma finished the Sadu marketing internship: verified hours, a stipend and a code anyone can check.
+    shamma = InternshipPlacement(internship_id=sadu_mkt.id, student_id=S["stu12@rawi.test"].id, status="completed",
+                                 accepted_at=NOW - timedelta(days=118), completed_at=NOW - timedelta(days=28),
+                                 completion_note="Shamma's photos doubled our online orders.",
+                                 verified_hours=Decimal("96.0"), verification_code="RAWI-DEMO-INTERN")
+    db.add(shamma)
+    db.flush()
+    for k in range(8):
+        db.add(InternshipLog(placement_id=shamma.id, work_date=sadu_mkt.starts_on + timedelta(days=7 * k + 2),
+                             hours=Decimal("12"), summary="Product photography and bilingual posts", status="verified",
+                             reviewed_by=sadu.user_id, reviewed_at=NOW - timedelta(days=110 - 7 * k)))
+    db.add(Earning(student_id=S["stu12@rawi.test"].id, placement_id=shamma.id, type="stipend",
+                   amount_aed=Decimal("1800.00"), status="paid", funding_source="business",
+                   paid_marked_by=sadu.user_id, paid_at=NOW - timedelta(days=25)))
+
+    # Youth Ambassadors: Mariam leads Liwa, Omar leads Ruwais.
+    mariam = Ambassador(student_id=S["student@rawi.test"].id, area="liwa", appointed_by=org.id,
+                        appointed_at=NOW - timedelta(days=45),
+                        citation_en="Recorded more family stories than anyone last season and mentors new creators.",
+                        citation_ar="سجّلت أكثر القصص العائلية في الموسم الماضي وترشد المبدعين الجدد.")
+    omar = Ambassador(student_id=S["stu09@rawi.test"].id, area="ruwais", appointed_by=org.id,
+                      appointed_at=NOW - timedelta(days=30),
+                      citation_en="Filmed the Ruwais fishing families and trains younger students in editing.")
+    db.add_all([mariam, omar])
+    db.flush()
+    db.add(Endorsement(ambassador_id=mariam.id, student_id=S["stu10@rawi.test"].id,
+                       note="Hessa's Arabic voiceovers are the best I've heard. Reliable and always on time."))
+    db.add(Endorsement(ambassador_id=mariam.id, student_id=S["minor@rawi.test"].id,
+                       note="Sara has a real eye for photographing the farms."))
+    db.flush()
+
+
+def seed_calendar(db, businesses, cur_stalls) -> None:
+    """More year-round events (the concept's seasons) and a demo visitor. Runs last so the random sequence is unchanged."""
+    org = db.scalars(select(User).where(User.email == "organiser@rawi.test")).one()
+    tiers = {t.name_en: t for t in db.scalars(select(StampTier))}
+    current = cur_stalls[0].festival_edition_id
+
+    def ev(bi, ten, tar, etype, interests, days, hour, hours_long, price, capacity, desc, family=True, min_age=None,
+           min_tier=None):
+        b = businesses[bi]
+        start = at(TODAY + timedelta(days=days), hour)
+        e = Event(host_business_id=b.id, title_en=ten, title_ar=tar, description_en=desc, type=etype, interests=interests,
+                  area=b.area, location_text=b.address_text, lat=b.lat, lng=b.lng, starts_at=start,
+                  ends_at=start + timedelta(hours=hours_long), duration_minutes=int(hours_long * 60), capacity=capacity,
+                  base_price_aed=Decimal(price), family_friendly=family, min_age=min_age, gives_stamp=True,
+                  min_tier_id=tiers[min_tier].id if min_tier else None, volunteer_slots=2, status="published",
+                  approved_by=org.id)
+        db.add(e)
+        return e
+
+    ev(0, "Breakfast and a date-farm walk", "فطور وجولة في مزرعة النخيل", "farm_visit", ["farms_food", "family"], 9, 8, 2.5,
+       65, 24, "Gahwa, fresh rutab and khameer bread under the palms, then a walk through the farm with the family "
+       "who planted it.")
+    ev(3, "Sunset desert heritage tour", "جولة تراثية عند الغروب", "tour", ["desert_nature", "heritage"], 12, 16, 3,
+       140, 16, "Drive into the Liwa dunes with a local guide, hear how families crossed them, and watch the sun set.",
+       min_age=6)
+    ev(2, "Cooking with an Emirati family", "الطبخ مع عائلة إماراتية", "workshop", ["farms_food", "family"], 26, 17, 3,
+       110, 12, "Cook harees and luqaimat with Umm Saif in her kitchen, then eat together.")
+    ev(3, "Falconry morning", "صباح الصقارة", "heritage_site", ["heritage", "adventure"], 38, 7, 2.5, 180, 10,
+       "A morning with a falconer and his birds. Kept for Friend of Liwa passport holders and above.",
+       min_tier="Friend of Liwa")
+    ev(1, "Sadu weaving for beginners", "السدو للمبتدئين", "workshop", ["crafts", "heritage"], 75, 10, 3, 85, 14,
+       "Learn the first Sadu patterns on a small loom with the women of Bait Al Sadu.")
+    ev(0, "Date harvest day", "يوم حصاد التمر", "harvest", ["farms_food", "family"], 230, 7, 4, 40, 40,
+       "Pick, sort and taste the new season's dates. Children welcome.")
+    ev(4, "Autumn photography walk", "جولة تصوير خريفية", "tour", ["desert_nature"], 290, 16, 2.5, 75, 15,
+       "Golden-hour photography across the salt flats, with tips from a local student creator.", family=False, min_age=12)
+    db.flush()
+
+    # The demo visitor: 7 stalls stamped at this year's festival = Explorer, 10% off (open /demo/passport).
+    h = PassportHolder(display_name="Demo visitor")
+    db.add(h)
+    db.flush()
+    for i, s in enumerate(cur_stalls[:7]):
+        db.add(Stamp(passport_holder_id=h.id, business_id=s.business_id, source="stall", stall_id=s.id,
+                     festival_edition_id=current, stamped_at=NOW - timedelta(days=4, hours=-i)))
+        if i < 3:
+            db.add(Follow(passport_holder_id=h.id, business_id=s.business_id, source="stamp"))
+    db.flush()
 
 
 def print_logins() -> None:
@@ -629,7 +839,9 @@ def print_logins() -> None:
     print("  Student (under 18):   minor@rawi.test")
     print("  Pending approvals:    pending-biz1@rawi.test, stu08@rawi.test (minor, consent pending),")
     print("                        stu14@rawi.test, stu15@rawi.test")
-    print("  Certificate to verify: /verify/RAWI-DEMO-CERT\n")
+    print("  Certificate to verify: /verify/RAWI-DEMO-CERT  (internship: /verify/RAWI-DEMO-INTERN)")
+    print("  Youth Ambassador:     student@rawi.test (Liwa)")
+    print("  Demo visitor passport (DEMO_MODE=true): /demo/passport  (7 stamps, Explorer, 10% off)\n")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
-    Boolean, CheckConstraint, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint,
+    Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -73,7 +73,11 @@ class Collaboration(IdTimestampMixin, Base):
 
 class StorySession(IdTimestampMixin, Base):
     __tablename__ = "story_sessions"
-    __table_args__ = (CheckConstraint(array_subset_check("heritage_topics", HERITAGE_TOPICS), name="topics_valid"),)
+    __table_args__ = (
+        CheckConstraint(array_subset_check("heritage_topics", HERITAGE_TOPICS), name="topics_valid"),
+        Index("ix_story_sessions_public", "status",
+              postgresql_where=text("shared_publicly AND hidden_by_business_at IS NULL")),
+    )
 
     collaboration_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("collaborations.id", ondelete="CASCADE"), index=True, nullable=False
@@ -88,6 +92,9 @@ class StorySession(IdTimestampMixin, Base):
     heritage_topics: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
     student_submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     business_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Public in Stories of Al Dhafra once completed, if the student shared it and the business hasn't hidden it.
+    shared_publicly: Mapped[bool] = mapped_column(nullable=False, default=False, server_default=text("false"))
+    hidden_by_business_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Deliverable(IdTimestampMixin, Base):

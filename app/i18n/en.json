@@ -58,5 +58,14 @@
   "NOT_A_MINOR_ONLY": "Only students under 18 have guardian consent.",
   "NOTHING_TO_CERTIFY": "No verified hours to put on a certificate.",
   "CANNOT_SUSPEND_ORGANISER_SELF": "You can't suspend yourself.",
-  "CONFLICT": "This conflicts with existing data. Refresh and try again."
+  "CONFLICT": "This conflicts with existing data. Refresh and try again.",
+  "INTERNSHIP_NOT_OPEN": "This internship isn't taking applications.",
+  "INTERNSHIP_FULL": "All places on this internship are taken.",
+  "AMBASSADOR_ONLY": "Only Youth Ambassadors can do this.",
+  "OUTSIDE_AMBASSADOR_AREA": "You can only endorse students from your own area.",
+  "LOG_DATE_OUTSIDE_INTERNSHIP": "The date must be within the internship and not in the future.",
+  "EVENT_FULL": "Not enough places left (places left: {left}).",
+  "EVENT_NOT_BOOKABLE": "This event has already started, so it can't be booked.",
+  "TIER_REQUIRED": "This event is for {tier} level and above ({stamps} stamps).",
+  "ALREADY_BOOKED": "You already have a ticket for this event."
 }

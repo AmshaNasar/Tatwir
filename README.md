@@ -119,13 +119,17 @@ The password for every account is **`demo1234`**. All seed data is fictional.
 | Organiser | `organiser@rawi.test` | also `organiser2@rawi.test` (Arabic UI preference) |
 | Business | `farm@rawi.test` | Nakheel Al Waha Farm: products, a stall with a QR code, gigs, events, orders |
 | Business | `biz02@rawi.test` … `biz12@rawi.test` | farms, a craft workshop, 2 tour guides and more |
-| Student (adult) | `student@rawi.test` | collaborations, codes, earnings, verified hours, a certificate |
-| Student (under 18) | `minor@rawi.test` | approved guardian consent; the minor safeguarding rules apply |
+| Student (adult) | `student@rawi.test` | collaborations, codes, earnings, verified hours, a certificate; **Youth Ambassador for Liwa** |
+| Student (under 18) | `minor@rawi.test` | approved guardian consent; the minor safeguarding rules apply; interning at the farm now |
 | Pending approval | `pending-biz1@rawi.test`, `pending-biz2@rawi.test` | businesses waiting for the organiser |
 | Pending approval | `stu14@rawi.test`, `stu15@rawi.test` | adult students waiting for the organiser |
 | Pending approval | `stu08@rawi.test` | a minor whose guardian consent is still pending, so the organiser can't approve them yet |
 
-A certificate to verify is at http://localhost:8000/verify/RAWI-DEMO-CERT.
+A certificate to verify is at http://localhost:8000/verify/RAWI-DEMO-CERT, and a completed internship at http://localhost:8000/verify/RAWI-DEMO-INTERN.
+
+**A visitor with a discount:** with `DEMO_MODE=true` in `.env`, open http://localhost:8000/demo/passport. It puts the seeded demo visitor's passport in your browser (7 stamps: Explorer, 10% off) and opens the calendar. Without it you're a new visitor with no stamps. Leave `DEMO_MODE` off anywhere real.
+
+**Internships and Youth Ambassadors in the seed:** the farm has two open internships funded by the committee (Sara is interning on one, with logged hours; Hessa has applied), Umm Saif Kitchen has one waiting for the organiser's approval, and Shamma has completed a Sadu marketing internship. Mariam (`student@rawi.test`) is Youth Ambassador for Liwa and has endorsed Sara and Hessa; Omar is ambassador for Ruwais.
 
 ---
 
@@ -189,9 +193,15 @@ This is the full loop: **organiser approves → business posts a gig → student
   - the type is checked from the file's bytes, and images are re-encoded with metadata stripped.
   - Images are public at `/uploads/…`.
   - Private documents (enrolment proof) are served from `/api/v1/files/{id}` to the owner and organisers only.
-- **Stall QR.** `GET /api/v1/business/stalls/{id}/qr/current` returns the rotating token, its PNG and `expires_in`. Poll it about every 5 seconds.
+- **Stall QR.** `GET /api/v1/business/stalls/{id}/qr/current` returns the rotating token, `scan_url`, its PNG and `expires_in`. Poll it about every 5 seconds. The QR encodes `scan_url` (`{APP_BASE_URL}/s/{token}`), so a phone camera opens it on the website.
+- **Visitors (no login).** The first scan or save gives the browser a signed `rawi_passport` cookie (anonymous passport holder). `GET /api/v1/public/producers`, `GET /api/v1/public/passport`, `POST`/`DELETE /api/v1/public/passport/saved/{business_id}`. Scanning a stall records a stamp and a follow; saving without scanning is a manual follow.
 - **Public pages** to rebuild:
+  - `/producers` (Meet the producers: directory, search by what they sell, the visitor's saved producers),
+  - `/stories` (Stories of Al Dhafra: public heritage notes from story sessions; `GET /api/v1/public/stories`),
+  - `/calendar` (What's on: year-round events at the visitor's own price, booking, their tickets; `GET /api/v1/public/calendar`),
+  - `/youth` (Youth of Al Dhafra: Youth Ambassadors by first name and open internships; `GET /api/v1/public/youth`),
   - `/b/{business_id}` (storefront and order form),
+  - `/s/{token}` (what the stall QR opens: stamps the visitor's passport, follows the producer, redirects to `/b/{id}`),
   - `/r/{code}` (sets the attribution cookie and redirects),
   - `/consent/{token}` (guardian decision),
   - `/verify/{code}` (certificate check).
@@ -209,6 +219,10 @@ This is the full loop: **organiser approves → business posts a gig → student
   - Story sessions must be in a public place with a named supervisor.
   - The guardian is notified (through the outbox) on collaboration acceptance, story session scheduling and volunteer approval.
   - Creator codes for minors don't contain their name.
+- **Public heritage stories.** Story-session notes are public only when the session is completed, the student ticked `share_publicly` when submitting notes, the business hasn't hidden it (`hide_story` / `show_story`), and both accounts are active. Students appear by first name only, and contact details are removed with the under-18 rules for everyone.
+- **Calendar and booking (visitors, no login).** `GET /api/v1/public/calendar` lists published events that haven't ended (filters: `from`, `to`, `type`, `area`, `interest`, `family`, `business_id`) with `your_price_aed` (the base price less the visitor's stamp-level discount), `seats_left`, `min_tier`/`locked` for events kept for a higher level, and `my_booking`. `POST /api/v1/public/events/{id}/bookings` (`party_size` 1–10, optional `name` for the host's list) returns a `TK-…` ticket code; the first booking creates the passport cookie. Rules: the event must be published and not started, the visitor's level must reach `min_tier`, one active booking per visitor per event, and party sizes can't exceed the places left (the event row is locked while booking). The price and discount are fixed at booking. Booking follows the host. `GET /api/v1/public/passport/bookings` lists the visitor's tickets; `POST …/passport/bookings/{id}/cancel` frees the places before the event starts. The host checks the code in **Events → Attendees**, which adds a stamp and turns the follow into a stamp follow.
+- **Internships.** A business creates an internship (track: documenting, marketing, guiding, hosting or operations; a named supervisor; a stipend) as a draft and submits it. The organiser approves it and sets who funds the stipend (`committee`, `business` or `other`), or rejects it with a note. Students apply; the business accepts within the seats. Interns log hours (a date inside the internship, not in the future, at most 12 h); the business verifies each log. Completing needs verified hours: it records the stipend as an `owed` earning (type `stipend`, shown in Payments) and issues a `RAWI-…` code checked on `/verify`. Guardians of under-18 interns are told on acceptance and completion.
+- **Youth Ambassadors.** The organiser appoints a student for an area (`GET /api/v1/organiser/ambassadors/candidates` ranks students by gigs, stories, volunteer hours and internships). An ambassador sees students and interns in their area (no contact details; interns with no log for a week are flagged), and endorses students from their area, never themselves. Businesses see endorsements on `GET /api/v1/business/students` and on internship applicants. Ending the role hides the endorsements.
 - **Messages.** Contact details are redacted: phones (Western and Arabic-Indic digits, spaced or dashed), emails, @handles, wa.me / t.me / Instagram / Snapchat links, and numbers of 7+ digits written out in words.
   - For adults, only phones and emails are redacted.
   - Redactions are flagged on the message and written to the audit log.

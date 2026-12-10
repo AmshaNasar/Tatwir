@@ -5,3 +5,9 @@ __pycache__/
 .venv/
 uploads/
 *.pdf
+
+# local dev
+.pgdata/
+.venv/
+.uploads/
+.uvicorn.log

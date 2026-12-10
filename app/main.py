@@ -198,6 +198,10 @@ def _page(name: str):
 
 # Pretty URLs for the public pages; each page reads its id/token/code from the path.
 app.add_api_route("/b/{business_id}", _page("b.html"), include_in_schema=False)
+app.add_api_route("/producers", _page("producers.html"), include_in_schema=False)
+app.add_api_route("/stories", _page("stories.html"), include_in_schema=False)
+app.add_api_route("/youth", _page("youth.html"), include_in_schema=False)
+app.add_api_route("/calendar", _page("calendar.html"), include_in_schema=False)
 app.add_api_route("/consent/{token}", _page("consent.html"), include_in_schema=False)
 app.add_api_route("/verify/{code}", _page("verify.html"), include_in_schema=False)
 

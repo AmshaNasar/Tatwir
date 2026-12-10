@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rawi · Stories of Al Dhafra</title>
+  <link rel="stylesheet" href="/style.css?v=34">
+</head>
+<body class="mp">
+  <header class="mp-bar">
+    <a class="mp-brand" href="/">Rawi<span>Liwa · Al Dhafra</span></a>
+    <nav aria-label="Main">
+      <a href="/calendar">What's on</a>
+      <a href="/producers">Producers</a>
+      <a href="/stories" class="active">Stories</a>
+      <a href="/youth">Youth</a>
+      <a href="/#login">Log in</a>
+    </nav>
+  </header>
+
+  <main class="mp-wrap">
+    <section class="mp-hero">
+      <p class="mp-kicker">Heritage, recorded by the young people of the region</p>
+      <h1>Stories of Al Dhafra</h1>
+      <p class="mp-lede">Before making any content, every Rawi creator sits down with the family they work with and
+        listens: how the land was farmed, how the crafts were made, what has changed. These are their notes.</p>
+      <form id="search" class="mp-search" role="search">
+        <label class="mp-field mp-field-q"><span>Search the stories</span>
+          <input name="q" type="search" placeholder="Falaj, sadu, pearl diving, harees…" autocomplete="off"></label>
+        <label class="mp-field"><span>Area</span>
+          <select name="area">
+            <option value="">All of Al Dhafra</option>
+            <option value="liwa">Liwa</option><option value="madinat_zayed">Madinat Zayed</option>
+            <option value="ghayathi">Ghayathi</option><option value="ruwais">Ruwais</option>
+            <option value="mirfa">Mirfa</option><option value="sila">Sila</option>
+            <option value="delma">Delma</option><option value="other">Other</option>
+          </select></label>
+      </form>
+      <div id="chips" class="mp-chips" role="group" aria-label="Heritage topic"></div>
+    </section>
+
+    <div id="flash" class="flash"></div>
+    <p id="count" class="mp-count" aria-live="polite"></p>
+    <div id="list" class="st-list"></div>
+    <div class="mp-more"><button id="more" type="button" class="secondary hidden">Show more</button></div>
+  </main>
+
+  <footer class="mp-foot"><span>© Rawi</span><span>Stories are shared by the students who wrote them. Only first names are shown.</span></footer>
+  <script src="/api.js?v=31"></script>
+  <script src="/producers.js?v=31"></script>
+  <script src="/stories.js?v=31"></script>
+</body>
+</html>

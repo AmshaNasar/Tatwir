@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     upload_dir: str = "/data/uploads"
     test_database_url: str | None = None
     rate_limit_enabled: bool = True
+    # Turns on /demo/passport, which puts the seeded demo visitor's passport in the browser. Never in production.
+    demo_mode: bool = False
     outbox_worker_enabled: bool = True
     outbox_poll_seconds: float = 5.0
 

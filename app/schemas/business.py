@@ -156,6 +156,7 @@ class StallOut(Out):
 
 class QrOut(BaseModel):
     token: str
+    scan_url: str
     expires_in: int
     png_data_url: str
 
@@ -247,6 +248,8 @@ class SessionOut(Out):
     heritage_topics: list[str]
     student_submitted_at: datetime | None
     business_confirmed_at: datetime | None
+    shared_publicly: bool
+    hidden_by_business_at: datetime | None
 
 
 class DeliverableOut(Out):
@@ -261,7 +264,8 @@ class DeliverableOut(Out):
 
 
 class SessionActionIn(In):
-    action: Literal["confirm", "cancel"]
+    # hide_story / show_story: keep a completed session's notes off (or back on) the public pages.
+    action: Literal["confirm", "cancel", "hide_story", "show_story"]
 
 
 class DeliverableReviewIn(In):

@@ -6,7 +6,7 @@ let ME = null;
 
 const SECTIONS = [
   ["profile", "Profile"], ["products", "Products"], ["orders", "Orders"], ["stall", "Stall & QR"], ["gigs", "Gigs"],
-  ["students", "Students"], ["collabs", "Collaborations"], ["events", "Events"], ["results", "Results"],
+  ["students", "Students"], ["collabs", "Collaborations"], ["internships", "Internships"], ["events", "Events"], ["results", "Results"],
   ["earnings", "Payments"], ["messages", "Messages"], ["notifications", "Notifications"],
 ];
 
@@ -115,7 +115,8 @@ const views = {
             ["area", "Area", "select", ["", "liwa", "madinat_zayed", "ghayathi", "ruwais", "mirfa", "sila", "delma", "other"]],
             ["education_level", "Level", "select", ["", "school", "university"]], ["min_rating", "Min rating", "number"]],
         "Search", async (d) => render(await views.students("&" + new URLSearchParams(d).toString()))),
-      table(page.items, ["id", "full_name", "education_level", "home_area", "skills", "platforms", "rating_avg", "is_minor"]));
+      table(page.items.map((s) => ({ ...s, endorsed_by_ambassador: s.endorsements.map((e) => `${e.ambassador_first_name}: "${e.note}"`).join(" · ") })),
+        ["id", "full_name", "education_level", "home_area", "skills", "platforms", "rating_avg", "is_minor", "endorsed_by_ambassador"]));
   },
 
   async collabs() {
@@ -124,11 +125,18 @@ const views = {
     for (const c of list) {
       const card = el("div", { class: "card" }, el("h3", {}, `${c.gig.title_en || c.gig.title_ar} · ${c.student.full_name} · ${c.status}`),
         el("p", { class: "muted" }, `Creator code: ${c.creator_code || "-"}${c.student.is_minor ? " · student is under 18" : ""}`));
-      card.append(el("strong", {}, "Story sessions"), table(c.story_sessions,
-        ["scheduled_at", "location_text", "is_public_location", "supervisor_name", "status", "notes_en", "heritage_topics", "business_confirmed_at"], (s) =>
-          s.status === "scheduled" ? [
+      const publicLabel = (s) => s.status !== "completed" ? "" : !s.shared_publicly ? "Not shared by student"
+        : s.hidden_by_business_at ? "Hidden" : "On your page";
+      card.append(el("strong", {}, "Story sessions"), table(c.story_sessions.map((s) => ({ ...s, public_story: publicLabel(s) })),
+        ["scheduled_at", "location_text", "is_public_location", "supervisor_name", "status", "notes_en", "heritage_topics", "public_story"],
+        (s) => s.status === "scheduled" ? [
             button("Confirm it happened", async () => { await Rawi.patch(`${B}/story-sessions/${s.id}`, { action: "confirm" }); go("collabs"); }),
-            button("Cancel", async () => { await Rawi.patch(`${B}/story-sessions/${s.id}`, { action: "cancel" }); go("collabs"); }, "danger")] : []));
+            button("Cancel", async () => { await Rawi.patch(`${B}/story-sessions/${s.id}`, { action: "cancel" }); go("collabs"); }, "danger")]
+          : s.status === "completed" && s.shared_publicly ? [
+            s.hidden_by_business_at
+              ? button("Show on my page", async () => { await Rawi.patch(`${B}/story-sessions/${s.id}`, { action: "show_story" }); go("collabs"); })
+              : button("Hide from public", async () => { await Rawi.patch(`${B}/story-sessions/${s.id}`, { action: "hide_story" }); go("collabs"); }, "secondary")]
+          : []));
       card.append(el("strong", {}, "Deliverables"), table(c.deliverables, ["platform", "post_url", "caption", "status", "feedback"], (d) =>
         d.status === "submitted" ? [
           button("Approve", async () => { await Rawi.patch(`${B}/deliverables/${d.id}`, { status: "approved" }); go("collabs"); }),
@@ -187,6 +195,50 @@ const views = {
     return out;
   },
 
+  async internships() {
+    const list = await Rawi.get(`${B}/internships`);
+    const panel = el("div");
+    const endorsementText = (es) => es.map((e) => `${e.ambassador_first_name} (${e.area}): "${e.note}"`).join(" · ");
+    const showPlacements = async (i) => {
+      const rows = await Rawi.get(`${B}/internships/${i.id}/placements`);
+      const view = rows.map((p) => ({ ...p, student_name: p.student.full_name, under_18: p.student.is_minor,
+        school: p.student.institution_name, endorsed_by_ambassador: endorsementText(p.endorsements) }));
+      show(panel, el("h3", {}, `Applicants and interns: ${i.title_en || i.title_ar}`),
+        el("p", { class: "muted" }, `Supervisor: ${i.supervisor_name}. Under-18 interns' guardians are told when they're accepted and when they finish.`),
+        table(view, ["student_name", "under_18", "school", "status", "message", "endorsed_by_ambassador", "hours_verified", "hours_submitted", "verification_code"], (p) =>
+          p.status === "applied" ? [
+            button("Accept", async () => { await Rawi.patch(`${B}/internship-placements/${p.id}`, { decision: "accept" }); flash("Accepted"); showPlacements(i); }),
+            button("Reject", async () => { await Rawi.patch(`${B}/internship-placements/${p.id}`, { decision: "reject" }); flash("Rejected"); showPlacements(i); }, "danger")]
+          : p.status === "active" ? [
+            button("Hours", () => show(panel, el("h3", {}, `${p.student.full_name}: hours`),
+              table(p.logs, ["work_date", "hours", "summary", "status"], (lg) => lg.status === "submitted" ? [
+                button("Verify", async () => { await Rawi.patch(`${B}/internship-logs/${lg.id}`, { decision: "verify" }); flash("Verified"); showPlacements(i); }),
+                button("Reject", async () => { await Rawi.patch(`${B}/internship-logs/${lg.id}`, { decision: "reject" }); flash("Rejected"); showPlacements(i); }, "danger")] : []),
+              button("Back", () => showPlacements(i), "secondary"))),
+            button("Complete", async () => {
+              const r = await Rawi.post(`${B}/internship-placements/${p.id}/complete`, { note: ask("A short note about their work (optional)") || null });
+              flash(`Completed: ${r.verified_hours} hours. Verification code ${r.verification_code}`); showPlacements(i);
+            }, "secondary")]
+          : []));
+    };
+    return el("div", {}, el("h2", {}, "Internships"),
+      el("p", { class: "muted" }, "Offer young people from Al Dhafra a placement: documenting, marketing, guiding, hosting or running things. "
+        + "The organisers approve each internship and decide who funds the stipend (often the festival committee)."),
+      table(list, ["title_en", "track", "area", "starts_on", "ends_on", "hours_per_week", "seats_left", "stipend_aed", "funding_requested", "funding_source", "status", "applicants", "review_note"], (i) => [
+        ["draft", "rejected"].includes(i.status) ? button("Submit for approval", async () => { await Rawi.post(`${B}/internships/${i.id}/submit`); flash("Sent to the organisers"); go("internships"); }) : null,
+        ["open", "closed"].includes(i.status) ? button("Applicants & interns", () => showPlacements(i)) : null,
+        i.status === "open" ? button("Close", async () => { await Rawi.post(`${B}/internships/${i.id}/close`); go("internships"); }, "secondary") : null,
+      ].filter(Boolean)), panel,
+      el("h2", {}, "New internship (draft)"),
+      form([["title_en", "Title (EN)"], ["title_ar", "Title (AR)"], ["description_en", "What the intern will do (EN)", "textarea"],
+            ["track", "Track", "select", ["documenting", "marketing", "guiding", "hosting", "operations"]],
+            ["area", "Area", "select", ["liwa", "madinat_zayed", "ghayathi", "ruwais", "mirfa", "sila", "delma", "other"]],
+            ["starts_on", "Starts", "date"], ["ends_on", "Ends", "date"], ["hours_per_week", "Hours per week", "number"],
+            ["seats", "Places", "number"], ["stipend_aed", "Stipend per intern (AED)", "number"], ["min_age", "Minimum age (optional)", "number"],
+            ["supervisor_name", "Supervisor's name"], ["funding_requested", "Who should fund the stipend?", "select", ["committee", "business", "other"]]],
+        "Create draft", async (d) => { await Rawi.post(`${B}/internships`, d); flash("Draft created. Submit it for approval."); go("internships"); }));
+  },
+
   async results(query = "") {
     const [stats, codes] = await Promise.all([Rawi.get(`${B}/stats${query}`), Rawi.get(`${B}/codes`)]);
     return el("div", {}, el("h2", {}, "Results"),
@@ -221,6 +273,7 @@ function showQr(stall) {
   const tick = safe(async () => {
     const q = await Rawi.get(`${B}/stalls/${stall.id}/qr/current`);
     document.getElementById("qr-img").src = q.png_data_url;
+    document.getElementById("qr-link").href = q.scan_url;
     document.getElementById("qr-timer").textContent = `Refreshes in ${q.expires_in}s`;
   });
   tick();

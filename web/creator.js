@@ -10,8 +10,8 @@ let ME = null;
 
 const SECTIONS = [
   ["profile", "Profile"], ["guardian", "Guardian"], ["portfolio", "Portfolio"], ["gigs", "Gig board"],
-  ["applications", "Applications"], ["collabs", "Collaborations"], ["codes", "Codes"], ["earnings", "Earnings"],
-  ["volunteering", "Volunteering"], ["certificates", "Certificates"], ["badges", "Badges"],
+  ["applications", "Applications"], ["collabs", "Collaborations"], ["internships", "Internships"], ["codes", "Codes"],
+  ["earnings", "Earnings"], ["volunteering", "Volunteering"], ["ambassador", "Ambassador"], ["certificates", "Certificates"], ["badges", "Badges"],
   ["messages", "Messages"], ["notifications", "Notifications"],
 ];
 
@@ -114,12 +114,15 @@ const views = {
         el("h3", {}, `${c.gig ? (c.gig.title_en || c.gig.title_ar) : "Gig"} · ${c.business ? (c.business.name_en || c.business.name_ar) : ""} · ${c.status}`),
         el("p", { class: "muted" }, `Creator code: ${c.creator_code || "-"} · my rating: ${c.my_rating || "-"}`),
         el("h4", {}, "Story sessions"),
-        table(c.story_sessions, ["scheduled_at", "location_text", "is_public_location", "supervisor_name", "status", "heritage_topics", "student_submitted_at", "business_confirmed_at"],
+        table(c.story_sessions, ["scheduled_at", "location_text", "is_public_location", "supervisor_name", "status", "heritage_topics", "shared_publicly", "student_submitted_at", "business_confirmed_at"],
           (s) => s.status === "scheduled" ? [
             button("Submit notes", async () => {
               const notes_en = ask("What did you learn? (English)"); const notes_ar = ask("ماذا تعلمت؟ (Arabic, optional)");
               const topics = ask(`Heritage topics (comma: ${TOPICS.join(", ")})`).split(",").map((t) => t.trim()).filter(Boolean);
-              await Rawi.patch(`${C}/story-sessions/${s.id}`, { notes_en: notes_en || null, notes_ar: notes_ar || null, heritage_topics: topics });
+              const share_publicly = confirm("Share this story in Stories of Al Dhafra and on the business's page?\n\n"
+                + "Only your first name is shown, and phone numbers, emails and social handles are removed. "
+                + "The business can hide it at any time.");
+              await Rawi.patch(`${C}/story-sessions/${s.id}`, { notes_en: notes_en || null, notes_ar: notes_ar || null, heritage_topics: topics, share_publicly });
               flash("Submitted"); go("collabs");
             }),
             button("Cancel", async () => { await Rawi.patch(`${C}/story-sessions/${s.id}`, { action: "cancel" }); go("collabs"); }, "secondary"),
@@ -166,6 +169,66 @@ const views = {
       el("h3", {}, "By collaboration and type"), table(s.by_collaboration, ["gig_title_en", "type", "owed_aed", "paid_aed"]),
       el("h3", {}, "All earnings"),
       table(page.items, ["created_at", "type", "amount_aed", "status", "gig_title_en", "business_name_en", "order_reference", "paid_at"]));
+  },
+
+  async internships(query = "") {
+    const [mine, open] = await Promise.all([Rawi.get(`${C}/internship-placements`), Rawi.get(`${C}/internships${query}`)]);
+    const out = el("div", {}, el("h2", {}, "Internships"),
+      el("p", { class: "muted" }, "Paid placements with farms, families and guides across Al Dhafra, many funded by the festival committee. "
+        + "Log your hours as you go; the business verifies them, and when you finish you get a record anyone can check."));
+    for (const p of mine) {
+      const i = p.internship;
+      const card = el("div", { class: "card" },
+        el("h3", {}, `${i.title_en || i.title_ar} · ${i.business_name_en || i.business_name_ar} · ${p.status}`),
+        el("p", { class: "muted" }, `${i.track} · ${i.area} · ${i.starts_on} to ${i.ends_on} · ${i.hours_per_week} h/week · stipend ${i.stipend_aed} AED · supervisor ${i.supervisor_name}`),
+        el("p", {}, `Verified hours: ${p.hours_verified} · waiting for the business: ${p.hours_submitted}`));
+      if (p.status === "applied") card.append(button("Withdraw", async () => { await Rawi.post(`${C}/internship-placements/${p.id}/withdraw`); go("internships"); }, "secondary"));
+      if (p.status === "active") {
+        card.append(el("h4", {}, "Log hours"),
+          form([["work_date", "Date", "date"], ["hours", "Hours", "number"], ["summary", "What did you do?", "textarea"]], "Log", async (d) => {
+            await Rawi.post(`${C}/internship-placements/${p.id}/logs`, d); flash("Logged. The business will verify it."); go("internships"); }));
+      }
+      if (p.status === "completed") {
+        card.append(el("p", {}, "Completed. Verification code: ", el("a", { href: `/verify/${p.verification_code}`, target: "_blank" }, p.verification_code),
+          p.completion_note ? ` · “${p.completion_note}”` : ""));
+      }
+      if (p.logs.length) card.append(table(p.logs, ["work_date", "hours", "summary", "status"]));
+      out.append(card);
+    }
+    out.append(el("h2", {}, "Open internships"),
+      form([["track", "Track", "select", ["", "documenting", "marketing", "guiding", "hosting", "operations"]], ["area", "Area", "select", AREAS]],
+        "Filter", async (d) => render(await views.internships("?" + new URLSearchParams(Object.entries(d).filter(([, v]) => v)).toString()))),
+      table(open, ["title_en", "business_name_en", "track", "area", "starts_on", "ends_on", "hours_per_week", "stipend_aed", "funding_source", "seats_left", "min_age", "my_status"], (i) =>
+        !i.my_status && i.eligible && i.seats_left > 0 ? [button("Apply", async () => {
+          await Rawi.post(`${C}/internships/${i.id}/apply`, { message: ask("Why would you like this internship?") || null }); flash("Applied"); go("internships");
+        })] : []));
+    return out;
+  },
+
+  async ambassador() {
+    const { ambassador: a } = await Rawi.get(`${C}/ambassador`);
+    if (!a) {
+      return el("div", {}, el("h2", {}, "Youth Ambassadors"),
+        el("p", {}, "Youth Ambassadors lead the young people of their area: they welcome new creators, endorse students to businesses and mentor interns."),
+        el("p", { class: "muted" }, "The festival committee appoints ambassadors from students who have done the most: completed gigs, recorded stories, "
+          + "volunteered and finished internships. Keep going and you could be next."));
+    }
+    const [students, interns] = await Promise.all([Rawi.get(`${C}/ambassador/students`), Rawi.get(`${C}/ambassador/interns`)]);
+    return el("div", {}, el("h2", {}, `Youth Ambassador · ${a.area}`),
+      el("p", {}, a.citation_en || "Appointed by the Liwa Festival committee."),
+      el("p", { class: "muted" }, `Since ${fmt(a.appointed_at)} · ${a.endorsements_given} endorsements given`),
+      el("h2", {}, "Interns in your area"),
+      el("p", { class: "muted" }, "Check in with anyone who hasn't logged hours for over a week."),
+      table(interns.map((x) => ({ ...x, check_in: x.needs_check_in ? "Check in" : "" })),
+        ["intern_name", "internship_title_en", "business_name_en", "track", "status", "starts_on", "ends_on", "hours_verified", "last_log", "check_in"]),
+      el("h2", {}, "Students in your area"),
+      el("p", { class: "muted" }, "Endorse students you can vouch for. Businesses see your endorsement when they choose who to work with."),
+      table(students, ["full_name", "education_level", "institution_name", "is_minor", "gigs_completed", "stories_recorded", "volunteer_hours", "internships_completed", "my_endorsement"], (s) => [
+        button(s.endorsed ? "Edit endorsement" : "Endorse", async () => {
+          await Rawi.put(`${C}/ambassador/endorsements/${s.id}`, { note: ask(`What makes ${s.full_name} stand out?`, s.my_endorsement || "") }); flash("Saved"); go("ambassador");
+        }),
+        s.endorsed ? button("Remove", async () => { await Rawi.del(`${C}/ambassador/endorsements/${s.id}`); go("ambassador"); }, "danger") : null,
+      ].filter(Boolean)));
   },
 
   async volunteering() {

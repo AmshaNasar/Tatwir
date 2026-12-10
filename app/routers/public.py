@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
@@ -14,8 +14,9 @@ from sqlalchemy.orm import Session
 from app import ratelimit
 from app.config import get_settings
 from app.db import get_db
+from app.errors import ApiError
 from app.models import BusinessProfile, ContentPost, Event, StudentProfile, User
-from app.models.enums import AREAS, BUSINESS_CATEGORIES, EVENT_TYPES
+from app.models.enums import AREAS, BUSINESS_CATEGORIES, EVENT_TYPES, HERITAGE_TOPICS, INTERESTS
 from app.routers.common import PageParams
 from app.schemas.business import ProductOut
 from app.schemas.common import In, Page, Phone
@@ -24,6 +25,11 @@ from app.schemas.creator import ConsentDecisionIn, ConsentView, VerifyOut
 from app.services import attribution
 from app.services import certificates as cert_svc
 from app.services import consent as consent_svc
+from app.services import ambassadors as ambassadors_svc
+from app.services import bookings as bookings_svc
+from app.services import qr
+from app.services import stories as stories_svc
+from app.services import visitors
 from app.services import business as biz_svc
 from app.services.common import dubai_day_after, dubai_day_start, escape_like, now_utc, paginate
 from app.services.notifications import first_name
@@ -68,6 +74,7 @@ class StorefrontOut(BaseModel):
     business: BusinessPublic
     products: list[ProductOut]
     content_posts: list[PublicPost]
+    stories: list[dict]
 
 
 @router.get("/businesses/{business_id}", response_model=StorefrontOut)
@@ -84,6 +91,7 @@ def storefront(business_id: uuid.UUID, db: Session = Depends(get_db)):
         content_posts=[PublicPost(id=p.id, platform=p.platform, url=p.url, caption_en=p.caption_en,
                                   caption_ar=p.caption_ar, posted_at=p.posted_at, creator_first_name=first_name(n))
                        for p, n in posts],
+        stories=stories_svc.list_public(db, business_id=b.id, page_size=6)["items"],
     )
 
 
@@ -146,6 +154,129 @@ def place_order(business_id: uuid.UUID, data: PublicOrderIn, request: Request, d
     return PublicOrderOut(reference=order.reference, total_aed=order.total_aed, whatsapp_url=wa)
 
 
+# ------------------------------------------------------------------ stories of Al Dhafra
+
+@router.get("/stories")
+def list_stories(topic: Literal[HERITAGE_TOPICS] | None = None,  # type: ignore[valid-type]
+                 area: Literal[AREAS] | None = None,  # type: ignore[valid-type]
+                 business_id: uuid.UUID | None = None, q: str | None = Query(default=None, max_length=100),
+                 pg: PageParams = Depends(), db: Session = Depends(get_db)):
+    """Heritage notes from completed story sessions that the student shared and the business hasn't hidden.
+    Creators by first name only; contact details removed."""
+    out = stories_svc.list_public(db, topic=topic, area=area, business_id=business_id, q=q,
+                                  page=pg.page, page_size=pg.page_size)
+    out["topics"] = stories_svc.topic_counts(db)
+    return out
+
+
+# ------------------------------------------------------------------ year-round calendar and booking (visitors)
+
+class BookingIn(In):
+    party_size: int = Field(default=1, ge=1, le=bookings_svc.MAX_PARTY)
+    name: str | None = Field(default=None, min_length=2, max_length=100)
+
+
+def _holder(request: Request, db: Session):
+    return visitors.holder_from_cookie(db, request.cookies.get(visitors.PASSPORT_COOKIE))
+
+
+@router.get("/calendar")
+def calendar(request: Request, from_: date | None = Query(default=None, alias="from"), to: date | None = None,
+             type: Literal[EVENT_TYPES] | None = None,  # type: ignore[valid-type]
+             area: Literal[AREAS] | None = None,  # type: ignore[valid-type]
+             interest: Literal[INTERESTS] | None = None,  # type: ignore[valid-type]
+             family: bool = False, business_id: uuid.UUID | None = None, pg: PageParams = Depends(),
+             db: Session = Depends(get_db)):
+    """Upcoming events at this visitor's price (their stamp level's discount), seats left, levels needed,
+    and their own ticket. `passport` gives their stamps and level."""
+    return bookings_svc.calendar(db, _holder(request, db), from_=from_, to=to, type_=type, area=area,
+                                 interest=interest, family=family, page=pg.page, page_size=pg.page_size,
+                                 business_id=business_id)
+
+
+@router.get("/calendar/{event_id}")
+def calendar_event(event_id: uuid.UUID, request: Request, db: Session = Depends(get_db)):
+    return bookings_svc.event_detail(db, _holder(request, db), event_id)
+
+
+@router.post("/events/{event_id}/bookings", status_code=201,
+             dependencies=[Depends(ratelimit.limit("public_booking", 10, 600))])
+def book_event(event_id: uuid.UUID, data: BookingIn, request: Request, response: Response,
+               db: Session = Depends(get_db)):
+    """Book with this visitor's discount and get a ticket code. The host checks it on arrival, which adds a stamp.
+    `name` is what the host sees on their attendee list."""
+    holder, new_cookie = visitors.ensure_holder(db, request.cookies.get(visitors.PASSPORT_COOKIE))
+    bk = bookings_svc.book(db, holder, event_id, data.party_size, data.name)
+    if new_cookie:
+        _set_passport_cookie(response, holder)
+    return {"id": bk.id, "ticket_code": bk.ticket_code, "party_size": bk.party_size, "status": bk.status,
+            "unit_price_aed": bk.unit_price_aed, "discount_percent_applied": bk.discount_percent_applied,
+            "total_aed": bk.total_aed}
+
+
+@router.get("/passport/bookings")
+def my_bookings(request: Request, db: Session = Depends(get_db)):
+    """This browser's tickets, upcoming and past."""
+    return bookings_svc.my_bookings(db, _holder(request, db))
+
+
+@router.post("/passport/bookings/{booking_id}/cancel",
+             dependencies=[Depends(ratelimit.limit("public_booking", 10, 600))])
+def cancel_booking(booking_id: uuid.UUID, request: Request, db: Session = Depends(get_db)):
+    bk = bookings_svc.cancel(db, _holder(request, db), booking_id)
+    return {"id": bk.id, "status": bk.status}
+
+
+# ------------------------------------------------------------------ youth of Al Dhafra
+
+@router.get("/youth")
+def youth(db: Session = Depends(get_db)):
+    """Youth Ambassadors (first name only) and open internships."""
+    return ambassadors_svc.public_youth(db)
+
+
+# ------------------------------------------------------------------ meet the producers (visitors, no login)
+
+def _set_passport_cookie(resp: Response, holder) -> None:
+    resp.set_cookie(visitors.PASSPORT_COOKIE, visitors.cookie_value(holder),
+                    max_age=visitors.PASSPORT_COOKIE_DAYS * 86400, path="/", httponly=True, samesite="lax",
+                    secure=get_settings().cookies_secure)
+
+
+@router.get("/producers")
+def producers(request: Request, q: str | None = Query(default=None, max_length=100),
+              category: Literal[BUSINESS_CATEGORIES] | None = None,  # type: ignore[valid-type]
+              area: Literal[AREAS] | None = None,  # type: ignore[valid-type]
+              visitors_welcome: bool = False, pg: PageParams = Depends(), db: Session = Depends(get_db)):
+    """Producer cards for the directory. q also matches what they sell, e.g. "dates" or "honey"."""
+    holder = visitors.holder_from_cookie(db, request.cookies.get(visitors.PASSPORT_COOKIE))
+    return visitors.directory(db, q, category, area, visitors_welcome, pg.page, pg.page_size, holder)
+
+
+@router.get("/passport")
+def my_passport(request: Request, db: Session = Depends(get_db)):
+    """This browser's saved producers, stamp count and level. Empty until the visitor scans or saves."""
+    return visitors.passport(db, visitors.holder_from_cookie(db, request.cookies.get(visitors.PASSPORT_COOKIE)))
+
+
+@router.post("/passport/saved/{business_id}", status_code=204,
+             dependencies=[Depends(ratelimit.limit("passport_save", 30, 60))])
+def save_producer(business_id: uuid.UUID, request: Request, response: Response, db: Session = Depends(get_db)):
+    b = attribution.active_business_or_404(db, business_id)
+    holder, new_cookie = visitors.ensure_holder(db, request.cookies.get(visitors.PASSPORT_COOKIE))
+    visitors.save(db, holder, b)
+    if new_cookie:
+        _set_passport_cookie(response, holder)
+
+
+@router.delete("/passport/saved/{business_id}", status_code=204,
+               dependencies=[Depends(ratelimit.limit("passport_save", 30, 60))])
+def unsave_producer(business_id: uuid.UUID, request: Request, db: Session = Depends(get_db)):
+    holder = visitors.holder_from_cookie(db, request.cookies.get(visitors.PASSPORT_COOKIE))
+    if holder is not None:
+        visitors.unsave(db, holder, business_id)
+
+
 # ------------------------------------------------------------------ guardian consent & certificate verification
 
 @router.get("/consent/{token}", response_model=ConsentView,
@@ -177,4 +308,41 @@ def referral(code: str, request: Request, db: Session = Depends(get_db)):
     resp = RedirectResponse(f"/b/{cc.business_id}", status_code=302)
     resp.set_cookie(attribution.REF_COOKIE, cc.code, max_age=attribution.REF_COOKIE_DAYS * 86400, path="/",
                     httponly=True, samesite="lax", secure=get_settings().cookies_secure)
+    return resp
+
+
+DEMO_VISITOR = "Demo visitor"
+
+
+@top_level.get("/demo/passport", include_in_schema=False)
+def demo_passport(db: Session = Depends(get_db)):
+    """Demo only (DEMO_MODE=true): use the seeded visitor who already has enough stamps for a discount."""
+    from app.models import PassportHolder
+
+    h = db.scalar(select(PassportHolder).where(PassportHolder.display_name == DEMO_VISITOR)) if get_settings().demo_mode else None
+    if h is None:
+        return RedirectResponse("/calendar", status_code=302)
+    resp = RedirectResponse("/calendar?demo=1", status_code=302)
+    _set_passport_cookie(resp, h)
+    return resp
+
+
+@top_level.get("/s/{token}")
+def scan_stall(token: str, request: Request, db: Session = Depends(get_db)):
+    """A phone camera opens the stall QR: stamp the visitor's passport, follow the producer, show its storefront.
+
+    The QR rotates every QR_STEP_SECONDS, so a photo of it stops working soon after."""
+    ratelimit.enforce(f"s:{ratelimit.client_ip(request)}", 30, 60)
+    stall = qr.verify_token(db, token)
+    if stall is None:
+        return RedirectResponse("/producers?scan=expired", status_code=302)
+    try:
+        attribution.active_business_or_404(db, stall.business_id)
+    except ApiError:
+        return RedirectResponse("/producers?scan=expired", status_code=302)
+    holder, new_cookie = visitors.ensure_holder(db, request.cookies.get(visitors.PASSPORT_COOKIE))
+    new_stamp = visitors.stamp_at_stall(db, holder, stall)
+    resp = RedirectResponse(f"/b/{stall.business_id}?stamped={'new' if new_stamp else 'again'}", status_code=302)
+    if new_cookie:
+        _set_passport_cookie(resp, holder)
     return resp

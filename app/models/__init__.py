@@ -12,8 +12,10 @@ from app.models.safety import AuditLog, Message, MessageThread, NotificationOutb
 from app.models.students import GuardianConsent, PortfolioItem, StudentProfile
 from app.models.visitors import Booking, Follow, PassportHolder, Stamp
 from app.models.volunteering import Badge, Certificate, VolunteerSignup
+from app.models.youth import Ambassador, Endorsement, Internship, InternshipLog, InternshipPlacement
 
 __all__ = [
+    "Ambassador", "Endorsement", "Internship", "InternshipLog", "InternshipPlacement",
     "AuditLog", "Badge", "Booking", "BusinessProfile", "Certificate", "CodeVisit", "Collaboration",
     "ContentPost", "CreatorCode", "Deliverable", "Earning", "Event", "FestivalEdition", "Follow", "Gig",
     "GigApplication", "GuardianConsent", "Message", "MessageThread", "NotificationOutbox", "Order",

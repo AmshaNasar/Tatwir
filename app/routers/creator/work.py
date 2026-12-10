@@ -93,7 +93,8 @@ def schedule_story_session(collab_id: uuid.UUID, data: SessionIn, ctx=Depends(st
 def update_story_session(session_id: uuid.UUID, data: SessionUpdateIn, ctx=Depends(student_active),
                          db: Session = Depends(get_db)):
     return collab_svc.student_session_update(db, ctx[0], ctx[1], session_id, data.notes_en, data.notes_ar,
-                                             data.heritage_topics, cancel=data.action == "cancel")
+                                             data.heritage_topics, cancel=data.action == "cancel",
+                                             share_publicly=data.share_publicly)
 
 
 @router.post("/collaborations/{collab_id}/deliverables", response_model=list[DeliverableOut], status_code=201)

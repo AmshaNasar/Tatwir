@@ -32,7 +32,7 @@ DELIVERABLE_STATUSES = ("submitted", "approved", "changes_requested")
 
 ORDER_CHANNELS = ("whatsapp", "pickup", "in_person")
 ORDER_STATUSES = ("pending", "confirmed", "fulfilled", "cancelled")
-EARNING_TYPES = ("gig_fee", "commission")
+EARNING_TYPES = ("gig_fee", "commission", "stipend")
 EARNING_STATUSES = ("owed", "paid", "void")
 FUNDING_SOURCES = ("committee", "business", "other")
 
@@ -41,6 +41,12 @@ BADGE_KINDS = (
     "storyteller_1", "storyteller_5", "volunteer_10h", "volunteer_25h",
     *(f"heritage_{t}" for t in HERITAGE_TOPICS),
 )
+
+# Internships: placements with local businesses, often funded by the committee (government).
+INTERNSHIP_TRACKS = ("documenting", "marketing", "guiding", "hosting", "operations")
+INTERNSHIP_STATUSES = ("draft", "pending", "open", "closed", "rejected")
+PLACEMENT_STATUSES = ("applied", "active", "rejected", "withdrawn", "completed")
+LOG_STATUSES = ("submitted", "verified", "rejected")
 
 STAMP_SOURCES = ("stall", "event")
 FOLLOW_SOURCES = ("stamp", "manual")

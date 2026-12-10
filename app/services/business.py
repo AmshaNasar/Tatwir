@@ -119,7 +119,8 @@ def current_qr(db: Session, business: BusinessProfile, stall_id: uuid.UUID) -> d
     if not s.is_active:
         raise ApiError(409, "NOT_ALLOWED_IN_STATE", status="inactive")
     token, expires_in = qr.generate_token(s)
-    return {"token": token, "expires_in": expires_in, "png_data_url": qr.png_data_url(token)}
+    url = qr.scan_url(token)
+    return {"token": token, "scan_url": url, "expires_in": expires_in, "png_data_url": qr.png_data_url(url)}
 
 
 # ------------------------------------------------------------------ students (for businesses)

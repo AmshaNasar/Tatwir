@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rawi · What's on in Al Dhafra</title>
+  <link rel="stylesheet" href="/style.css?v=34">
+</head>
+<body class="mp">
+  <header class="mp-bar">
+    <a class="mp-brand" href="/">Rawi<span>Liwa · Al Dhafra</span></a>
+    <nav aria-label="Main">
+      <a href="/calendar" class="active">What's on</a>
+      <a href="/producers">Producers</a>
+      <a href="/stories">Stories</a>
+      <a href="/youth">Youth</a>
+      <a href="/#login">Log in</a>
+    </nav>
+  </header>
+
+  <main class="mp-wrap">
+    <section class="mp-hero">
+      <p class="mp-kicker">Tours, farm visits, harvest days and workshops all year</p>
+      <h1>What's on across Al Dhafra</h1>
+      <p class="mp-lede">The festival ends; the region doesn't. Book a visit with the farms, families and guides you met
+        at Liwa Festival. Your passport stamps take money off every ticket, and each visit adds another stamp.</p>
+      <div id="passport" class="mp-mine ca-passport"></div>
+    </section>
+
+    <div id="flash" class="flash"></div>
+
+    <section id="tickets-wrap" class="mp-section hidden" aria-labelledby="tickets-h">
+      <h2 id="tickets-h">Your tickets</h2>
+      <p class="mp-sub">Show the ticket code to the host when you arrive. Checking in adds a stamp to your passport.</p>
+      <div id="tickets" class="ca-tickets"></div>
+    </section>
+
+    <section class="mp-section" aria-labelledby="cal-h">
+      <h2 id="cal-h">Calendar</h2>
+      <div id="when" class="mp-chips" role="group" aria-label="When"></div>
+      <div id="interests" class="mp-chips" role="group" aria-label="Interests"></div>
+      <form id="filters" class="mp-search ca-filters">
+        <label class="mp-field"><span>Type</span>
+          <select name="type">
+            <option value="">Everything</option><option value="tour">Tours</option>
+            <option value="heritage_site">Heritage sites</option><option value="farm_visit">Farm visits</option>
+            <option value="harvest">Harvest days</option><option value="workshop">Workshops</option>
+            <option value="seasonal_event">Seasonal events</option><option value="other">Other</option>
+          </select></label>
+        <label class="mp-field"><span>Area</span>
+          <select name="area">
+            <option value="">All of Al Dhafra</option>
+            <option value="liwa">Liwa</option><option value="madinat_zayed">Madinat Zayed</option>
+            <option value="ghayathi">Ghayathi</option><option value="ruwais">Ruwais</option>
+            <option value="mirfa">Mirfa</option><option value="sila">Sila</option><option value="delma">Delma</option>
+          </select></label>
+        <label class="mp-check ca-family"><input type="checkbox" name="family"> Family friendly</label>
+      </form>
+      <p id="count" class="mp-count" aria-live="polite"></p>
+      <div id="months"></div>
+      <div class="mp-more"><button id="more" type="button" class="mp-save hidden">Show more</button></div>
+    </section>
+  </main>
+
+  <footer class="mp-foot"><span>© Rawi</span><span>No account needed: your passport and tickets stay in this browser.</span></footer>
+  <script src="/api.js?v=31"></script>
+  <script src="/producers.js?v=31"></script>
+  <script src="/calendar.js?v=33"></script>
+</body>
+</html>

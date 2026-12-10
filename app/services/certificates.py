@@ -119,7 +119,12 @@ def verify(db: Session, code: str) -> dict[str, Any]:
         raise not_found("certificate")
     cert = db.scalars(select(Certificate).where(Certificate.verification_code == code)).first()
     if cert is None:
-        raise not_found("certificate")
+        from app.services import internships
+
+        found = internships.verify(db, code)
+        if found is None:
+            raise not_found("certificate")
+        return found
     student = db.get(StudentProfile, cert.student_id)
     assert student is not None
     rows = covered_signups(db, cert.student_id, cert.issued_at)

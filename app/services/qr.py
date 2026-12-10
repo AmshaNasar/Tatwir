@@ -4,8 +4,10 @@ token = rawi:s:{stall_id}:{step}:{sig}
 step  = floor(unix_time / QR_STEP_SECONDS)
 sig   = base64url(HMAC_SHA256(qr_secret, f"{stall_id}:{step}"))[:16]
 
-verify_token accepts the current step and the previous one. The future app's scan
-endpoint will call it."""
+verify_token accepts the current step and the previous one.
+
+The QR image encodes scan_url(token), {APP_BASE_URL}/s/{token}: a phone camera opens it on the
+website (stamp + follow). The future Liwa Passport app can read the token from the same URL."""
 
 import base64
 import hashlib
@@ -72,6 +74,10 @@ def verify_token(db: Session, token: str, now: float | None = None) -> Stall | N
     if not hmac.compare_digest(_sig(stall.qr_secret, stall.id, step), sig):
         return None
     return stall
+
+
+def scan_url(token: str) -> str:
+    return f"{get_settings().app_base_url}/s/{token}"
 
 
 def png_data_url(token: str) -> str:

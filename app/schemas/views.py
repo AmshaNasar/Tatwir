@@ -86,6 +86,7 @@ class StudentForBusiness(_Out):
     rating_avg: Decimal
     rating_count: int
     is_minor: bool  # needed for the safe-meeting rules; the date of birth itself is never shown
+    endorsements: list[dict] = []  # from Youth Ambassadors (filled in where businesses browse students)
 
 
 class StudentSelf(StudentForBusiness):

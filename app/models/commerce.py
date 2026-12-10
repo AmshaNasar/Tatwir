@@ -78,6 +78,8 @@ class Earning(IdTimestampMixin, Base):
               postgresql_where=text("type = 'commission'")),
         Index("uq_earnings_fee_collaboration", "collaboration_id", unique=True,
               postgresql_where=text("type = 'gig_fee'")),
+        Index("uq_earnings_stipend_placement", "placement_id", unique=True,
+              postgresql_where=text("type = 'stipend'")),
     )
 
     student_id: Mapped[uuid.UUID] = mapped_column(
@@ -87,6 +89,9 @@ class Earning(IdTimestampMixin, Base):
         ForeignKey("collaborations.id", ondelete="SET NULL"), index=True
     )
     order_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))
+    placement_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("internship_placements.id", ondelete="SET NULL"), index=True
+    )
     type: Mapped[str] = mapped_column(str_enum(EARNING_TYPES, "type"), nullable=False)
     amount_aed: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     status: Mapped[str] = mapped_column(str_enum(EARNING_STATUSES, "status"), nullable=False, default="owed")
