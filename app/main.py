@@ -211,6 +211,7 @@ app.add_api_route("/stories", _page("stories.html"), include_in_schema=False)
 app.add_api_route("/youth", _page("youth.html"), include_in_schema=False)
 app.add_api_route("/calendar", _page("calendar.html"), include_in_schema=False)
 app.add_api_route("/map", _page("map.html"), include_in_schema=False)
+app.add_api_route("/plan", _page("plan.html"), include_in_schema=False)
 app.add_api_route("/consent/{token}", _page("consent.html"), include_in_schema=False)
 app.add_api_route("/verify/{code}", _page("verify.html"), include_in_schema=False)
 

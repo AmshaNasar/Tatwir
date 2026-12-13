@@ -28,6 +28,7 @@ from app.services import consent as consent_svc
 from app.services import ambassadors as ambassadors_svc
 from app.services import bookings as bookings_svc
 from app.services import places as places_svc
+from app.services import planner as planner_svc
 from app.services import qr
 from app.services import stories as stories_svc
 from app.services import visitors
@@ -201,6 +202,27 @@ def map_places(request: Request, from_: date | None = Query(default=None, alias=
     """Everything for the Al Dhafra map: producers with a location (opening hours, `yours` if the visitor stamped
     with or saved them, their next event) and upcoming events at this visitor's price."""
     return places_svc.map_data(db, _holder(request, db), from_, to)
+
+
+@router.get("/planner")
+def trip_plan(request: Request, start: date, days: int = Query(default=2, ge=1, le=planner_svc.MAX_DAYS),
+              adults: int = Query(default=2, ge=1, le=10), children: str | None = Query(default=None, max_length=60),
+              seniors: int = Query(default=0, ge=0, le=10),
+              interests: str | None = Query(default=None, max_length=200),
+              area: Literal[AREAS] | None = None,  # type: ignore[valid-type]
+              budget: Decimal | None = Query(default=None, ge=0, le=1_000_000), accessible: bool = False,
+              db: Session = Depends(get_db)):
+    """A day-by-day plan from real events and producers. `children` is a comma list of ages, e.g. "6,11";
+    `interests` a comma list of heritage, desert_nature, farms_food, crafts, adventure, family."""
+    try:
+        ages = [int(a) for a in children.split(",") if a.strip()] if children else []
+    except ValueError:
+        raise ApiError(422, "VALIDATION_ERROR")
+    picked = [i for i in (interests or "").split(",") if i in INTERESTS]
+    if any(a < 0 or a > 17 for a in ages) or adults + len(ages) + seniors > 10:
+        raise ApiError(422, "VALIDATION_ERROR")
+    return planner_svc.plan(db, _holder(request, db), start=start, days=days, adults=adults, children=ages,
+                            seniors=seniors, interests=picked, area=area, budget=budget, accessible=accessible)
 
 
 @router.get("/calendar/{event_id}")

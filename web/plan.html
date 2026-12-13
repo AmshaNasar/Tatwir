@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rawi · Plan a visit to Al Dhafra</title>
+  <link rel="stylesheet" href="/style.css?v=37">
+</head>
+<body class="mp">
+  <header class="mp-bar">
+    <a class="mp-brand" href="/">Rawi<span>Liwa · Al Dhafra</span></a>
+    <nav aria-label="Main">
+      <a href="/calendar">What's on</a>
+      <a href="/plan" class="active">Plan a trip</a>
+      <a href="/map">Map</a>
+      <a href="/producers">Producers</a>
+      <a href="/stories">Stories</a>
+      <a href="/youth">Youth</a>
+      <a href="/#login">Log in</a>
+    </nav>
+  </header>
+
+  <main class="mp-wrap">
+    <section class="mp-hero">
+      <p class="mp-kicker">Trip planner</p>
+      <h1>Plan a visit to Al Dhafra</h1>
+      <p class="mp-lede">Tell us who's coming and what you enjoy. We'll build a day-by-day plan from the events, farms
+        and workshops that are really open on your dates, with your passport discount applied.</p>
+    </section>
+
+    <form id="trip" class="pl-form" novalidate>
+      <fieldset>
+        <legend>When</legend>
+        <label class="mp-field"><span>First day</span><input type="date" name="start" required></label>
+        <label class="mp-field"><span>How many days</span>
+          <select name="days"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></label>
+      </fieldset>
+      <fieldset>
+        <legend>Who's coming</legend>
+        <div class="pl-steps">
+          <div class="pl-step"><span>Adults</span><span class="mp-qty" data-n="adults"></span></div>
+          <div class="pl-step"><span>Older family members</span><span class="mp-qty" data-n="seniors"></span></div>
+        </div>
+        <div class="pl-kids"><span>Children's ages</span><span id="kids"></span>
+          <button type="button" id="add-kid" class="mp-save">+ Add a child</button></div>
+        <label class="mp-check"><input type="checkbox" name="accessible"> Someone needs step-free or wheelchair access</label>
+      </fieldset>
+      <fieldset>
+        <legend>What you enjoy</legend>
+        <div id="interests" class="mp-chips" role="group" aria-label="Interests"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Where and how much</legend>
+        <label class="mp-field"><span>Staying in</span>
+          <select name="area">
+            <option value="">Not sure yet</option>
+            <option value="liwa">Liwa</option><option value="madinat_zayed">Madinat Zayed</option>
+            <option value="ghayathi">Ghayathi</option><option value="ruwais">Ruwais</option>
+            <option value="mirfa">Mirfa</option><option value="sila">Sila</option><option value="delma">Delma</option>
+          </select></label>
+        <label class="mp-field"><span>Budget for tickets (AED, optional)</span>
+          <input type="number" name="budget" min="0" step="50" placeholder="e.g. 600"></label>
+      </fieldset>
+      <button type="submit" class="mp-btn pl-go">Make my plan</button>
+    </form>
+
+    <div id="flash" class="flash"></div>
+    <section id="result" class="mp-section hidden" aria-live="polite"></section>
+  </main>
+
+  <footer class="mp-foot"><span>© Rawi</span><span>Plans use what's listed on Rawi. Check opening times before you drive.</span></footer>
+  <script src="/api.js?v=36"></script>
+  <script src="/producers.js?v=36"></script>
+  <script src="/plan.js?v=38"></script>
+</body>
+</html>
